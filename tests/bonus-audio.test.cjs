@@ -775,3 +775,29 @@ test('refresh checks stop at the first change and record clips created during pa
   refresh();
   assert.equal(paints, 4);
 });
+
+test('muting silences overlapping decoded effects already playing', () => {
+  const {GameAudio} = createAudio(() => Promise.reject(Error('offline')), () => Promise.resolve());
+  const audio = new GameAudio();
+  const ctx = audio.audioContext;
+  const sources = [];
+  function node() {
+    return {gain: {value: 1}, connect(next) { this.next = next; return next; }};
+  }
+  ctx.createGain = node;
+  ctx.createBufferSource = () => ({...node(), start() { sources.push(this); }});
+  const levels = () => sources.map(source => {
+    let level = 1;
+    for (let n = source.next; n !== ctx.destination; n = n.next) level *= n.gain.value;
+    return level;
+  });
+  audio.buffers.set(87, {});
+  audio.effect(87, 0.25);
+  audio.effect(87, 0.75);
+  assert.deepEqual(levels(), [0.25, 0.75]);
+  audio.toggle();
+  audio.effect(87);
+  assert.deepEqual(levels(), [0, 0]);
+  audio.toggle();
+  assert.deepEqual(levels(), [0.25, 0.75]);
+});

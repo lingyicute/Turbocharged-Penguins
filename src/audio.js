@@ -34,6 +34,7 @@
       this.fade = 0;
       this.musicVolume = 0.55;
       this.effects = new Set();
+      this.effectsGain = null;
       this.audioContext = null;
       this.buffers = new Map();
       this.effectLoads = new Map();
@@ -356,7 +357,14 @@
           src.buffer = this.buffers.get(id);
           const gain = this.audioContext.createGain();
           gain.gain.value = clamp(volume, 0, 1);
-          src.connect(gain).connect(this.audioContext.destination);
+          // One shared mute control for all overlapping one-shots.
+          if (!this.effectsGain) {
+            const output = this.audioContext.createGain();
+            output.gain.value = 1;
+            output.connect(this.audioContext.destination);
+            this.effectsGain = output;
+          }
+          src.connect(gain).connect(this.effectsGain);
           src.start();
           return;
         } catch (_) {}
@@ -438,6 +446,7 @@
       const vol = this.muted ? 0 : this.fade * this.musicVolume;
       this.setMusicVolume(vol);
       this.applyStingEnvelope();
+      if (this.effectsGain) this.effectsGain.gain.value = this.muted ? 0 : 1;
       for (const a of this.effects) a.muted = this.muted;
       if (!this.muted) this.unlock();
       return this.muted;
