@@ -8,7 +8,7 @@ function loadSource(context, file) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8'), context);
 }
 
-async function createApp() {
+async function createApp(localStorage = {getItem: () => null}) {
   let onload;
   const canvasEvents = {};
   const documentEvents = {};
@@ -35,7 +35,7 @@ async function createApp() {
       getElementById: () => canvas,
       addEventListener(name, fn) { documentEvents[name] = fn; }
     },
-    localStorage: {getItem: () => null},
+    localStorage,
     HTMLImageElement: class {},
     performance: {now: () => 1000},
     requestAnimationFrame() {},
@@ -204,4 +204,32 @@ test("releasing a cancelled charge over another penguin hovers it and window blu
   assert.equal(app.charging, 0);
   assert.equal(app.hovered, 2);
   assert.equal(clip2.frame, 2);
+});
+
+test('result panels compare against the latest best from another tab', async () => {
+  let best = '13000';
+  const storage = {getItem: () => best, setItem(key, value) { best = value; }};
+  const lower = (await createApp(storage)).app;
+  const higher = (await createApp(storage)).app;
+  best = '17000';
+  for (const app of [lower, higher]) {
+    app.timeline.lookup = () => null;
+    app.game.cm = app === lower ? 15000 : 18000;
+    app.endGame();
+    assert.equal(app.beatenBest, 17000);
+    assert.equal(app.storedBest, Math.max(17000, app.game.cm));
+    assert.equal(best, String(app.storedBest));
+    assert.equal(app.resultTarget, app === lower ? 160 : 103);
+  }
+});
+
+test('unavailable storage does not discard an in-memory record', async () => {
+  const {app} = await createApp({getItem() { throw Error('blocked'); }});
+  app.timeline.lookup = () => null;
+  app.saveBest(17000);
+  app.game.cm = 15000;
+  app.endGame();
+  assert.equal(app.storedBest, 17000);
+  assert.equal(app.beatenBest, 17000);
+  assert.equal(app.resultTarget, 160);
 });

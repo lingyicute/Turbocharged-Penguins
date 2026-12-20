@@ -340,7 +340,9 @@
     endGame() {
       const g=this.game;
       if (!g || this.mode!=='playing') return;
-      const previous=this.storedBest;
+      // Another tab may have raised the record since this game loaded.
+      this.storedBest = Math.max(this.storedBest, this.readBest());
+      const previous = this.storedBest;
       // Captured before saveBest. The Awesome panel's leaderboard shows this,
       // not the record this run just wrote.
       this.beatenBest = previous;
