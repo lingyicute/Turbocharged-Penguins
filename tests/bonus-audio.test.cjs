@@ -742,3 +742,36 @@ test("web audio bed does not make hiding touch the idle media element", () => {
   audio.setHidden(false);
   assert.equal(plays, 0);
 });
+
+test('refresh checks stop at the first change and record clips created during paint', async () => {
+  const {app} = await createApp();
+  app.mode = 'menu';
+  app.audio.update = () => {};
+  app.lastTime = 1000;
+  const refresh = () => app.loop(1000);
+  const clips = app.timeline.clips;
+  const first = {id: 1, frame: 1, playing: false};
+  let tailReads = 0, paints = 0;
+  clips.set('first', first);
+  clips.set('tail', {id: 2, get frame() { tailReads++; return 1; }, playing: false});
+  app.renderer.render = () => {
+    paints++;
+    clips.set('created', {id: 3, frame: 1, playing: false});
+  };
+  refresh();
+  assert.equal(tailReads, 1, 'header change only needs the post-render walk');
+  refresh();
+  assert.equal(paints, 1);
+  tailReads = 0;
+  first.frame++;
+  refresh();
+  assert.equal(tailReads, 1, 'first clip change skips the rest until paint');
+  assert.equal(paints, 2);
+  clips.delete('created');
+  refresh();
+  assert.equal(paints, 3, 'removed clip invalidates the snapshot');
+  app.forceRender = true;
+  refresh();
+  refresh();
+  assert.equal(paints, 4);
+});
