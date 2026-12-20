@@ -822,3 +822,28 @@ test('a paused fallback play cannot undo a later resume', async () => {
     assert.equal(plays(), 2, 'no duplicate start on the next gesture');
   }
 });
+
+test('tile upkeep runs only on row changes and handles backtracking and jumps', async () => {
+  const {Physics} = await createApp();
+  const g = Physics.createInitialGame(1);
+  let scans = 0;
+  g.tiles.keys = function () { scans++; return Map.prototype.keys.call(this); };
+  const visit = (y, rows) => {
+    g.bgY = y;
+    Physics.ensureTiles(g);
+    assert.deepEqual([...Map.prototype.keys.call(g.tiles)].sort((a, b) => a - b), rows);
+  };
+  visit(-80, [-1, 0]);
+  visit(-1, [-1, 0]);
+  visit(0, [-1, 0, 1]);
+  visit(444, [-1, 0, 1]);
+  assert.equal(scans, 2);
+  visit(445, [0, 1, 2]);
+  visit(444, [0, 1, 2]);
+  visit(30 * 445, [30, 31]);
+  assert.equal(g.dontfallToggle, true);
+  const next = Physics.createInitialGame(1);
+  next.bgY = g.bgY;
+  Physics.ensureTiles(next);
+  assert.deepEqual([...next.tiles.keys()], [30, 31]);
+});

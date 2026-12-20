@@ -92,6 +92,7 @@
         started: false,
         finalScore: '',
         tiles: new Map(),
+        tileBottom: null,
         anim: null,
         firstTurbo: true,
         pointerStatus: false,
@@ -107,6 +108,9 @@
 
     static ensureTiles(g) {
       const bottom = Math.floor(g.bgY / CONFIG.cliffTileHeight);
+      // Only a change of row can add or retire tiles.
+      if (bottom === g.tileBottom) return;
+      g.tileBottom = bottom;
       for (let n = bottom; n <= bottom+1; n++) {
         if (g.tiles.has(n)) continue;
         const tile = {bonuses: []};
