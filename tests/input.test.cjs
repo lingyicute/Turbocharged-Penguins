@@ -233,3 +233,35 @@ test('unavailable storage does not discard an in-memory record', async () => {
   assert.equal(app.beatenBest, 17000);
   assert.equal(app.resultTarget, 160);
 });
+
+test('only the touch that charged a penguin can release or cancel it', async () => {
+  const {app, canvasEvents} = await createApp();
+  app.mode = 'select';
+  app.timeline.penguins = new Map();
+  app.timeline.lookup = () => null;
+  const touch = (id, x) => pointer(x, 260, {pointerType: 'touch', pointerId: id});
+  canvasEvents.pointerdown(touch(1, 220));
+  canvasEvents.pointerdown(touch(2, 360));
+  assert.equal(app.charging, 1);
+  canvasEvents.pointerup(touch(2, 220));
+  canvasEvents.pointercancel(touch(3, 220));
+  assert.equal(app.charging, 1);
+  assert.equal(app.mode, 'select');
+  canvasEvents.pointerup(touch(1, 220));
+  assert.equal(app.mode, 'launching');
+  assert.equal(app.selected, 1);
+});
+
+test('losing capture cancels a pending turbo press and allows the next one', async () => {
+  const {app, canvasEvents} = await createApp();
+  app.game.turbos = 2;
+  const press = pointer(510, 330);
+  canvasEvents.pointerdown(press);
+  canvasEvents.lostpointercapture(press);
+  canvasEvents.pointerup(press);
+  assert.equal(app.game.turbos, 2);
+  const next = pointer(510, 330, {pointerId: 2});
+  canvasEvents.pointerdown(next);
+  canvasEvents.pointerup(next);
+  assert.equal(app.game.turbos, 0);
+});

@@ -32752,7 +32752,9 @@ window.TURBO_AUDIO = {"1":"data:audio/mpeg;base64,//NAwAAAAAJYAUAAAAIAAAAEACGEBA
       else if (target && typeof target==='object' && target.type) this.collectBonus(target);
     }
     bindInputs() {
+      const otherPointer = e => this.pressed && this.pressed.pointerId !== e.pointerId;
       this.canvas.addEventListener('pointermove', e => {
+        if (otherPointer(e)) return;
         const p=this.stagePoint(e);this.pointer=p;window.Physics._pointerX=p.x;
         const area=this.hitArea(p.x,p.y);
         const cursor = !this.audio.unlocked || area ? 'pointer' : 'default';
@@ -32778,11 +32780,12 @@ window.TURBO_AUDIO = {"1":"data:audio/mpeg;base64,//NAwAAAAAJYAUAAAAIAAAAEACGEBA
           // The cliff scrolls hundreds of px/s, so a pickup is gone from under
           // the pointer by release time. Act on press, like the penguin.
           this.activate(area,p.x,p.y);
-          this.pressed=null;
-        } else if (typeof area==='string' && /^penguin[123]$/.test(area)) {
-          this.chargePenguin(+area.slice(-1));
-          this.pressed=area;
-        } else this.pressed=area;
+        } else {
+          if (otherPointer(e)) return;
+          if (typeof area==='string' && /^penguin[123]$/.test(area))
+            this.chargePenguin(+area.slice(-1));
+          this.pressed = area ? {area, pointerId: e.pointerId} : null;
+        }
         try {this.canvas.setPointerCapture(e.pointerId);} catch (_) {}
       });
       this.canvas.addEventListener('pointerup', e => {
@@ -32791,9 +32794,10 @@ window.TURBO_AUDIO = {"1":"data:audio/mpeg;base64,//NAwAAAAAJYAUAAAAIAAAAEACGEBA
         // A touch or pen press is not a user activation, its release is. Give
         // an audio context the press could not start another chance.
         if (this.audio.unlocked) this.audio.resumeContext();
+        if (otherPointer(e)) return;
         const p=this.stagePoint(e);this.pointer=p;window.Physics._pointerX=p.x;
         const hit=this.hitArea(p.x,p.y);
-        const same=hit && hit===this.pressed;
+        const same=hit && hit===this.pressed?.area;
         const wasCharge=this.charging;
         this.pressed=null;
         if (wasCharge) {
@@ -32806,10 +32810,13 @@ window.TURBO_AUDIO = {"1":"data:audio/mpeg;base64,//NAwAAAAAJYAUAAAAIAAAAEACGEBA
         } else if (same) this.activate(hit,p.x,p.y);
         this.canvas.style.cursor = !this.audio.unlocked || this.hitArea(p.x,p.y) ? 'pointer' : 'default';
       });
-      this.canvas.addEventListener('pointercancel', () => {
-        this.pressed=null;
+      const cancelPress = e => {
+        if (otherPointer(e)) return;
+        this.pressed = null;
         this.cancelCharge();
-      });
+      };
+      this.canvas.addEventListener('pointercancel', cancelPress);
+      this.canvas.addEventListener('lostpointercapture', cancelPress);
       if (window.addEventListener) {
         window.addEventListener('blur', () => {
           this.pressed = null;
