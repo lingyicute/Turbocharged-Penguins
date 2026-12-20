@@ -48,7 +48,7 @@ async function createApp(localStorage = {getItem: () => null}) {
   const app = window.TurboPenguins;
   app.mode = 'playing';
   app.game = window.Physics.createInitialGame(1);
-  return {app, Physics: window.Physics, canvasEvents, documentEvents};
+  return {app, Physics: window.Physics, canvasEvents, documentEvents, doc: context.document};
 }
 
 const pointer = (x, y, extra = {}) => ({
@@ -285,4 +285,21 @@ test('releasing a captured pointer outside the stage cancels corner buttons', as
   assert.equal(app.audio.muted, true);
   drag([510, 330], [619, 359]);
   assert.equal(app.game.turbos, 0);
+});
+
+test('a hidden animation callback cannot restart the elapsed-time clock', async () => {
+  const {app, documentEvents, doc} = await createApp();
+  const updates = [];
+  app.audio.update = dt => updates.push(dt);
+  app.renderer.render = () => {};
+  app.advanceFrame = () => {};
+  app.advancePhysics = () => {};
+  app.lastTime = 1000;
+  doc.hidden = true;
+  documentEvents.visibilitychange();
+  app.loop(1016);
+  doc.hidden = false;
+  documentEvents.visibilitychange();
+  app.loop(9000);
+  assert.deepEqual(updates, [1000 / 36]);
 });

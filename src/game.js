@@ -135,7 +135,7 @@
     loop(now) {
       const raf = this._rafLoop || (this._rafLoop = t => this.loop(t));
       if (document.hidden) {
-        this.lastTime = now;
+        this.lastTime = 0;
         requestAnimationFrame(raf);
         return;
       }
