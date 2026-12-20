@@ -90,3 +90,24 @@ test('string-identity path cache stays bounded while paths stay correct', () => 
   const slot = t.rootClip.kids.get('sprite509');
   assert.ok(slot.strPaths.size <= 512, `cache grew to ${slot.strPaths.size}`);
 });
+
+test('pending requests reuse the queue and retain children added by frame scripts', () => {
+  const t = timeline();
+  t.app.game = {turbos: 1};
+  t.lengths.set(553, 15);
+  t.begin();
+  const queue = t.pending;
+  t.requestPlay('root/sprite553#0', 2);
+  t.requestPlay('root/sprite7#0', null, false);
+  t.enter('sprite10'); t.leave();
+  t.enter('sprite553');
+  assert.equal(t.pending, queue);
+  assert.deepEqual(Array.from(queue, item => item.path), [
+    'root/sprite7#0', 'root/sprite553#0/sprite550#0'
+  ]);
+  assert.equal(t.enter('sprite550').playing, true);
+  t.leave(); t.leave();
+  assert.equal(t.enter('sprite7').playing, false);
+  t.leave(); t.end();
+  assert.equal(queue.length, 0);
+});

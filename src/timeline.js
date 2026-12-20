@@ -230,11 +230,17 @@
 
     flushPending(clip) {
       if (this.pending.length === 0) return false;
-      const left = [];
+      // Frame scripts can append child requests while we drain the queue.
+      // Keep the live length and compact only after the first match.
+      let kept = 0;
       let handled = false;
       for (let i = 0; i < this.pending.length; i++) {
         const item = this.pending[i];
-        if (item.path !== clip.path) { left.push(item); continue; }
+        if (item.path !== clip.path) {
+          if (kept !== i) this.pending[kept] = item;
+          kept++;
+          continue;
+        }
         if (item.frame == null) {
           if (!handled) {
             handled = true;
@@ -247,7 +253,7 @@
           this.goto(clip, item.frame, item.playing, !!item.retrigger);
         }
       }
-      this.pending = left;
+      if (handled) this.pending.length = kept;
       return handled;
     }
 
