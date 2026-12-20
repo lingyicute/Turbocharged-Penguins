@@ -511,6 +511,8 @@
       return {x:(event.clientX-r.left)*W/r.width,y:(event.clientY-r.top)*H/r.height};
     }
     hitArea(x,y) {
+      // Captured pointer releases can arrive outside the canvas.
+      if (x < 0 || x >= W || y < 0 || y >= H) return null;
       if (x>563 && y<57) return 'sound';
       if (this.mode==='menu')
         return Math.hypot(x-101,y-116)<52 ? 'play' : null;

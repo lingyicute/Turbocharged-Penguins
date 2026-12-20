@@ -265,3 +265,24 @@ test('losing capture cancels a pending turbo press and allows the next one', asy
   canvasEvents.pointerup(next);
   assert.equal(app.game.turbos, 0);
 });
+
+test('releasing a captured pointer outside the stage cancels corner buttons', async () => {
+  const {app, canvasEvents} = await createApp();
+  app.game.turbos = 2;
+  app.audio.toggle = () => { app.audio.muted = !app.audio.muted; };
+  const drag = (from, to) => {
+    canvasEvents.pointerdown(pointer(...from));
+    canvasEvents.pointerup(pointer(...to));
+    assert.equal(app.pressed, null);
+  };
+  drag([510, 330], [510, 375]);
+  drag([510, 330], [640, 330]);
+  assert.equal(app.game.turbos, 2);
+  drag([590, 25], [590, -10]);
+  drag([590, 25], [640, 25]);
+  assert.equal(app.audio.muted, false);
+  drag([590, 25], [619, 0]);
+  assert.equal(app.audio.muted, true);
+  drag([510, 330], [619, 359]);
+  assert.equal(app.game.turbos, 0);
+});
