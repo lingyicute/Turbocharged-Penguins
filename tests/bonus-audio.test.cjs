@@ -892,3 +892,22 @@ test('fallback effects are released on playback failure or completion', async ()
     assert.equal(audio.effects.size, 0);
   }
 });
+
+test('recording a shorter paint trims expired fades and removed clips', async () => {
+  const {app, Physics} = await createApp();
+  app.mode = 'ending';
+  app.game = Physics.createInitialGame(1);
+  app.game.tiles.set(1, {bonuses: [{x: 100, collected: app.now}]});
+  const clips = app.timeline.clips;
+  clips.set('first', {id: 7, frame: 2, playing: true});
+  clips.set('last', {id: 5, frame: 1, playing: false});
+  app.visualStateChanged(false, true);
+  assert.equal(app.visualStateChanged(true), false);
+  app.now += 561;
+  clips.delete('last');
+  assert.equal(app.visualStateChanged(true), true);
+  app.visualStateChanged(false, true);
+  assert.equal(app.visualStateChanged(true), false);
+  clips.get('first').playing = false;
+  assert.equal(app.visualStateChanged(true), true);
+});

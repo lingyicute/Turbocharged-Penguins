@@ -175,7 +175,7 @@
     // standalone check also records the state for the next comparison.
     visualStateChanged(fast = false, recordOnly = false) {
       const previous = this.visualParts[this.visualPartIndex];
-      const current = recordOnly ? previous : this.visualParts[this.visualPartIndex ^ 1];
+      const current = this.visualParts[this.visualPartIndex ^ 1];
       const g = this.game;
       current.length = 0;
       current.push(this.rootFrame, this.panelFrame, this.mode, this.audio.muted ? 1 : 0,
@@ -197,10 +197,22 @@
         }
       }
       const clips = this.timeline.clips;
-      if (recordOnly || !fast) {
+      if (recordOnly) {
+        // Keep the large snapshot's backing store across paints. Only the
+        // small, variable-length header needs to be built from scratch.
+        let i = 0;
+        for (; i < current.length; i++) previous[i] = current[i];
+        for (const clip of clips.values()) {
+          previous[i++] = clip.id;
+          previous[i++] = clip.frame;
+          previous[i++] = clip.playing ? 1 : 0;
+        }
+        if (i < previous.length) previous.length = i;
+        return false;
+      }
+      if (!fast) {
         for (const clip of clips.values())
           current.push(clip.id, clip.frame, clip.playing ? 1 : 0);
-        if (recordOnly) return false;
         this.visualPartIndex ^= 1;
       }
       // On refresh, compare clip fields directly instead of copying every
