@@ -415,7 +415,8 @@
           this.hiddenPaused = true;
           this.hiddenAt = typeof performance !== 'undefined' ? performance.now() : 0;
         }
-        if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+        // A pending resume() can still report 'suspended'. Queue the hide after it.
+        if (ctx) ctx.suspend().catch(() => {});
         if (!this.music.paused || this.fallbackMusic) {
           this.musicWasPlaying = true;
           this.fallbackGeneration++;

@@ -847,3 +847,23 @@ test('tile upkeep runs only on row changes and handles backtracking and jumps', 
   Physics.ensureTiles(next);
   assert.deepEqual([...next.tiles.keys()], [30, 31]);
 });
+
+test('hiding again while resume is pending keeps the context silent', async () => {
+  class AudioContext {
+    state = 'suspended';
+    resume() { return Promise.resolve().then(() => { this.state = 'running'; }); }
+    suspend() { return Promise.resolve().then(() => { this.state = 'suspended'; }); }
+  }
+  const window = {AudioContext};
+  loadSource(vm.createContext({window, Audio: class { paused = true; }}), 'audio.js');
+  const audio = new window.GameAudio();
+  audio.unlocked = true;
+  audio.setHidden(true);
+  audio.setHidden(false);
+  audio.setHidden(true);
+  await nextTick();
+  assert.equal(audio.audioContext.state, 'suspended');
+  audio.setHidden(false);
+  await nextTick();
+  assert.equal(audio.audioContext.state, 'running');
+});
