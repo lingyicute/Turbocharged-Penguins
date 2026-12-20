@@ -867,3 +867,28 @@ test('hiding again while resume is pending keeps the context silent', async () =
   await nextTick();
   assert.equal(audio.audioContext.state, 'running');
 });
+
+test('fallback effects are released on playback failure or completion', async () => {
+  const window = {};
+  let play;
+  class Audio extends EventTarget {
+    play() { return play(); }
+  }
+  loadSource(vm.createContext({window, Audio}), 'audio.js');
+  const audio = new window.GameAudio();
+  play = () => { throw new Error('blocked'); };
+  audio.effect(87);
+  assert.equal(audio.effects.size, 0);
+  play = () => Promise.reject(new Error('blocked'));
+  audio.effect(87);
+  await nextTick();
+  assert.equal(audio.effects.size, 0);
+  play = () => undefined;
+  for (const event of ['ended', 'error']) {
+    audio.effect(87);
+    assert.equal(audio.effects.size, 1);
+    const [effect] = audio.effects;
+    effect.dispatchEvent(new Event(event));
+    assert.equal(audio.effects.size, 0);
+  }
+});

@@ -380,9 +380,10 @@
         const audio = new Audio(urlFor(id));
         audio.volume = clamp(volume, 0, 1);
         audio.muted = this.muted;
-        this.effects.add(audio);
-        audio.play().catch(() => this.effects.delete(audio));
         const cleanup = () => this.effects.delete(audio);
+        // Register only after play() returns; older players return no promise.
+        Promise.resolve(audio.play()).catch(cleanup);
+        this.effects.add(audio);
         audio.addEventListener('ended', cleanup, {once: true});
         audio.addEventListener('error', cleanup, {once: true});
       } catch (_) {}
