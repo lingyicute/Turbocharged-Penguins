@@ -40,6 +40,7 @@
       this.effectLoads = new Map();
       this.musicStarted = false;
       this.fallbackMusic = false;
+      this.fallbackGeneration = 0;
       this.sting = null;
       this.stingGain = null;
       this.stingBuffer = null;
@@ -126,12 +127,15 @@
       }
       // play() settles asynchronously; music.paused stays true until then.
       this.fallbackMusic = true;
-      try {
-        Promise.resolve(this.music.play()).catch(() => { this.musicStarted = false; this.fallbackMusic = false; });
-      } catch (_) {
+      const generation = this.fallbackGeneration;
+      const failed = () => {
+        // pause() can reject this request after the next play() has begun.
+        if (generation !== this.fallbackGeneration) return;
         this.musicStarted = false;
         this.fallbackMusic = false;
-      }
+      };
+      try { Promise.resolve(this.music.play()).catch(failed); }
+      catch (_) { failed(); }
     }
 
     startBed() {
@@ -414,6 +418,8 @@
         if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
         if (!this.music.paused || this.fallbackMusic) {
           this.musicWasPlaying = true;
+          this.fallbackGeneration++;
+          this.fallbackMusic = false;
           this.music.pause();
         }
         for (const a of this.effects) {
@@ -435,9 +441,7 @@
       if (ctx) ctx.resume().catch(() => {});
       if (this.musicWasPlaying) {
         this.musicWasPlaying = false;
-        this.fallbackMusic = true;
-        try { Promise.resolve(this.music.play()).catch(() => { this.musicStarted = false; this.fallbackMusic = false; }); }
-        catch (_) { this.musicStarted = false; this.fallbackMusic = false; }
+        this.startFallbackMusic();
       }
     }
 

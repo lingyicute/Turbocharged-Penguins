@@ -801,3 +801,24 @@ test('muting silences overlapping decoded effects already playing', () => {
   audio.toggle();
   assert.deepEqual(levels(), [0.25, 0.75]);
 });
+
+test('a paused fallback play cannot undo a later resume', async () => {
+  for (const rejectWhileHidden of [true, false]) {
+    const first = deferred();
+    const {GameAudio, plays} = createAudio(null, n => n === 1 ? first.promise : Promise.resolve());
+    const audio = new GameAudio();
+    audio.audioContext = null;
+    audio.music.paused = true;
+    audio.music.pause = () => {};
+    audio.unlock();
+    audio.setHidden(true);
+    if (!rejectWhileHidden) audio.setHidden(false);
+    first.reject(new Error('play interrupted by pause'));
+    await nextTick();
+    if (rejectWhileHidden) audio.setHidden(false);
+    assert.equal(audio.musicStarted, true);
+    assert.equal(audio.fallbackMusic, true);
+    audio.unlock();
+    assert.equal(plays(), 2, 'no duplicate start on the next gesture');
+  }
+});
