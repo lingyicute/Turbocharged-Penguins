@@ -107,9 +107,9 @@
     }
 
     end() {
-      for (const [path, clip] of this.clips) {
+      for (const clip of this.clips.values()) {
         if (clip.seen !== this.renderNumber) {
-          this.clips.delete(path);
+          this.clips.delete(clip.path);
           if (this.byId.get(clip.id) === clip) this.byId.delete(clip.id);
           if (clip.id === 378) {
             for (const [k, v] of this.penguins) if (v === clip) this.penguins.delete(k);
@@ -132,10 +132,10 @@
       const owner = parent.clip;
       const kids = owner.kids || (owner.kids = new Map());
       let slot = kids.get(name);
-      if (slot === undefined) kids.set(name, slot = {token: 0, next: 0, paths: []});
+      if (slot === undefined) kids.set(name, slot = {id: spriteId(name), token: 0, next: 0, paths: []});
       if (slot.token !== parent.token) { slot.token = parent.token; slot.next = 0; }
       const ordinal = slot.next++;
-      const id = spriteId(name);
+      const id = slot.id;
       let identity = customId !== undefined ? customId : ordinal;
       if (customId === undefined && parent.id === 379 && id === 372) {
         identity = SHOTS[parent.frame]?.[ordinal] || ordinal;
@@ -161,13 +161,13 @@
           byIdentity.set(identity, path);
         }
       }
-      const length = id ? this.length(id) : 1;
       let clip = this.clips.get(path);
       if (clip && id === 25 && clip.parentFrame !== parent.frame) {
         this.clips.delete(path);
         clip = null;
       }
       if (!clip) {
+        const length = id ? this.length(id) : 1;
         clip = {
           path, parentPath: parent.path, parentId: parent.id,
           parentFrame: parent.frame, id, frame: 1, length, playing: true,
