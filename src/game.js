@@ -603,7 +603,12 @@
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         this.canvas.focus({preventScroll:true});
-        const p=this.stagePoint(e);this.pointer=p;window.Physics._pointerX=p.x;
+        const p=this.stagePoint(e);
+        // A second finger can still tap a pickup or bounce without steering.
+        if (!otherPointer(e)) {
+          this.pointer=p;
+          window.Physics._pointerX=p.x;
+        }
         if (!this.audio.unlocked) {
           this.audio.unlock();
           this.pressed = null;

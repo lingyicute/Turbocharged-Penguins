@@ -303,3 +303,24 @@ test('a hidden animation callback cannot restart the elapsed-time clock', async 
   app.loop(9000);
   assert.deepEqual(updates, [1000 / 36]);
 });
+
+test('a second touch can bounce without taking steering from a held button', async () => {
+  const {app, Physics, canvasEvents} = await createApp();
+  const g = app.game;
+  g.x = 300;
+  g.y = 200;
+  g.turbos = 2;
+  const held = pointer(510, 330, {pointerType: 'touch'});
+  const second = (x, y) => pointer(x, y, {pointerId: 2, pointerType: 'touch'});
+  canvasEvents.pointerdown(held);
+  canvasEvents.pointerdown(second(10, 100));
+  assert.equal(app.pointer.x, 510);
+  assert.equal(Physics._pointerX, 510);
+  canvasEvents.pointerup(second(10, 100));
+  canvasEvents.pointerdown(second(300, 200));
+  assert.equal(g.hit, true);
+  assert.equal(app.pointer.x, 510);
+  assert.equal(Physics._pointerX, 510);
+  canvasEvents.pointerup(held);
+  assert.equal(g.turbos, 0);
+});
