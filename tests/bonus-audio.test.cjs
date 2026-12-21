@@ -936,3 +936,27 @@ test('a later gesture retries blocked fallback music only when visible and idle'
   assert.equal(plays, 2);
   assert.equal(audio.musicStarted, true);
 });
+
+test('flight pickup checks skip distant rows but include both sides of a seam', async () => {
+  const {Physics} = await createApp();
+  const g = Physics.createInitialGame(1);
+  g.bgY = 4 * 445 + 100;
+  const distant = {get bonuses() { assert.fail('scanned an unreachable row'); }};
+  g.tiles.set(3, distant);
+  g.tiles.set(6, distant);
+  g.y = -10;
+  g.x = 50;
+  g.vx = -2;
+  Physics.hitTests(g, null, 100);
+  assert.equal(g.vx, 4, 'wall hits still apply above the stage');
+  const lower = {x: 200, y: 0, type: 1, collected: 0};
+  const upper = {x: 200, y: 444, type: 2, collected: 0};
+  g.tiles.set(4, {bonuses: [lower]});
+  g.tiles.set(5, {bonuses: [upper]});
+  g.x = Physics.bonusStageCenter(g, 4, lower).x;
+  g.y = 133;
+  Physics.hitTests(g, null, 101);
+  assert.equal(g.turbos, 2, 'collection order is unchanged');
+  assert.equal(lower.collected, 101);
+  assert.equal(upper.collected, 101);
+});
