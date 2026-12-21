@@ -911,3 +911,28 @@ test('recording a shorter paint trims expired fades and removed clips', async ()
   clips.get('first').playing = false;
   assert.equal(app.visualStateChanged(true), true);
 });
+
+test('a later gesture retries blocked fallback music only when visible and idle', async () => {
+  let plays = 0;
+  class FakeAudio {
+    constructor() { this.paused = true; }
+    play() {
+      if (++plays === 1) return Promise.reject(new Error('activation required'));
+      return Promise.resolve();
+    }
+  }
+  const window = {};
+  loadSource(vm.createContext({window, Audio: FakeAudio}), 'audio.js');
+  const audio = new window.GameAudio();
+  audio.unlock();
+  await nextTick();
+  assert.equal(audio.musicStarted, false);
+  audio.setHidden(true);
+  audio.resumeContext();
+  assert.equal(plays, 1);
+  audio.setHidden(false);
+  audio.resumeContext();
+  audio.resumeContext();
+  assert.equal(plays, 2);
+  assert.equal(audio.musicStarted, true);
+});

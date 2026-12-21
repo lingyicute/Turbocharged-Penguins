@@ -94,7 +94,10 @@
     // press carries no user activation (its release does), so the first
     // resume() can be refused.
     resumeContext() {
-      if (this.audioContext && !this.hiddenPaused && this.audioContext.state === 'suspended') {
+      if (this.hiddenPaused) return;
+      // The media element can also reject play() before user activation.
+      if (this.unlocked && !this.musicStarted) this.ensureMusic();
+      if (this.audioContext && this.audioContext.state === 'suspended') {
         this.audioContext.resume().catch(() => {});
       }
     }
