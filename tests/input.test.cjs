@@ -324,3 +324,11 @@ test('a second touch can bounce without taking steering from a held button', asy
   canvasEvents.pointerup(held);
   assert.equal(g.turbos, 0);
 });
+
+test('game keys retry audio without handling shortcuts or repeats', async () => {
+  const {app, documentEvents} = await createApp();
+  for (const extra of [{repeat: true}, {metaKey: true}, {}, {code: 'Tab'}]) {
+    documentEvents.keydown({code: 'Space', preventDefault() {}, ...extra});
+  }
+  assert.equal(app.audio.resumes, 1);
+});

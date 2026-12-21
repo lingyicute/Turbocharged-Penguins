@@ -673,12 +673,14 @@
       });
       document.addEventListener('keydown', e => {
         if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (HANDLED_KEYS.has(e.code))
-          e.preventDefault();
+        const handled = HANDLED_KEYS.has(e.code);
+        if (handled) e.preventDefault();
         if (!this.audio.unlocked) {
           this.audio.unlock();
           return;
         }
+        if (!handled) return;
+        this.audio.resumeContext();
         if (e.code==='KeyM') this.activate('sound',0,0);
         else if (this.mode==='menu' && (e.code==='Space' || e.code==='Enter')) this.startMenu();
         else if (this.mode==='select' && /^Digit[123]$/.test(e.code))
