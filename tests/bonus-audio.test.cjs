@@ -294,6 +294,25 @@ test('every unlock retries resume() while the context is still suspended', () =>
   assert.equal(resumes, 2, 'a context suspended for a hidden page stays suspended');
 });
 
+test('a gesture resumes a context that iOS interrupted', () => {
+  let resumes = 0;
+  class FakeAudio {
+    play() { return Promise.resolve(); }
+    pause() {}
+  }
+  class FakeAudioContext {
+    constructor() { this.state = 'interrupted'; }
+    resume() { resumes++; this.state = 'running'; return Promise.resolve(); }
+  }
+  const window = {AudioContext: FakeAudioContext};
+  const context = vm.createContext({window, Audio: FakeAudio});
+  loadSource(context, 'audio.js');
+  const audio = new window.GameAudio();
+  audio.resumeContext();
+  assert.equal(resumes, 1);
+  assert.equal(audio.audioContext.state, 'running');
+});
+
 test('steady music volume avoids redundant AudioParam writes', () => {
   const {GameAudio} = createAudio(() => Promise.reject(new Error('not used')), () => Promise.resolve());
   const audio = new GameAudio();

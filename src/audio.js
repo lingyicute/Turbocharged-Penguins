@@ -97,7 +97,9 @@
       if (this.hiddenPaused) return;
       // The media element can also reject play() before user activation.
       if (this.unlocked && !this.musicStarted) this.ensureMusic();
-      if (this.audioContext && this.audioContext.state === 'suspended') {
+      // iOS reports 'interrupted' after a call or Siri takes the audio session.
+      const state = this.audioContext?.state;
+      if (state === 'suspended' || state === 'interrupted') {
         this.audioContext.resume().catch(() => {});
       }
     }
