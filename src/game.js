@@ -37,6 +37,7 @@
       this.now = performance.now();
       this.pointer = {x: W/2, y: H/2};
       this.pressed = null;
+      this.steerId = null;
       // Reuse two snapshots instead of allocating/joining a large stamp string
       // on every display refresh.
       this.visualParts = [[], []];
@@ -588,8 +589,12 @@
     }
     bindInputs() {
       const otherPointer = e => this.pressed && this.pressed.pointerId !== e.pointerId;
+      // The first finger down steers until it lifts, button or not.
+      const otherSteer = e => this.steerId !== null && this.steerId !== e.pointerId;
+      const releaseSteer = e => { if (this.steerId === e.pointerId) this.steerId = null; };
       this.canvas.addEventListener('pointermove', e => {
-        if (otherPointer(e)) return;
+        // A button held by a second finger must not freeze the steering one.
+        if (this.steerId === null ? otherPointer(e) : otherSteer(e)) return;
         const p=this.stagePoint(e);this.pointer=p;window.Physics._pointerX=p.x;
         const area=this.hitArea(p.x,p.y);
         const cursor = !this.audio.unlocked || area ? 'pointer' : 'default';
@@ -605,7 +610,7 @@
         this.canvas.focus({preventScroll:true});
         const p=this.stagePoint(e);
         // A second finger can still tap a pickup or bounce without steering.
-        if (!otherPointer(e)) {
+        if (!otherPointer(e) && !otherSteer(e)) {
           this.pointer=p;
           window.Physics._pointerX=p.x;
         }
@@ -615,6 +620,7 @@
           this.canvas.style.cursor = this.hitArea(p.x,p.y) ? 'pointer' : 'default';
           return;
         }
+        if (this.steerId === null) this.steerId = e.pointerId;
         const area=this.hitArea(p.x,p.y);
         if (area==='penguin' || (area && typeof area==='object')) {
           // The cliff scrolls hundreds of px/s, so a pickup is gone from under
@@ -634,8 +640,11 @@
         // A touch or pen press is not a user activation, its release is. Give
         // an audio context the press could not start another chance.
         if (this.audio.unlocked) this.audio.resumeContext();
+        const steering = !otherSteer(e);
+        releaseSteer(e);
         if (otherPointer(e)) return;
-        const p=this.stagePoint(e);this.pointer=p;window.Physics._pointerX=p.x;
+        const p=this.stagePoint(e);
+        if (steering) {this.pointer=p;window.Physics._pointerX=p.x;}
         const hit=this.hitArea(p.x,p.y);
         const same=hit && hit===this.pressed?.area;
         const wasCharge=this.charging;
@@ -651,6 +660,7 @@
         this.canvas.style.cursor = !this.audio.unlocked || this.hitArea(p.x,p.y) ? 'pointer' : 'default';
       });
       const cancelPress = e => {
+        releaseSteer(e);
         if (otherPointer(e)) return;
         this.pressed = null;
         this.cancelCharge();
@@ -659,12 +669,14 @@
       this.canvas.addEventListener('lostpointercapture', cancelPress);
       if (window.addEventListener) {
         window.addEventListener('blur', () => {
+          this.steerId = null;
           this.pressed = null;
           this.cancelCharge();
         });
       }
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
+          this.steerId = null;
           this.pressed = null;
           this.cancelCharge();
           this.lastTime = 0;

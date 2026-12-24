@@ -332,3 +332,29 @@ test('game keys retry audio without handling shortcuts or repeats', async () => 
   }
   assert.equal(app.audio.resumes, 1);
 });
+
+test('a finger steering over open sky keeps control while another one taps', async () => {
+  const {app, Physics, canvasEvents} = await createApp();
+  const g = app.game;
+  g.x = 300;
+  g.y = 200;
+  g.turbos = 2;
+  const touch = (x, y, pointerId) => pointer(x, y, {pointerId, pointerType: 'touch'});
+  canvasEvents.pointerdown(touch(100, 100, 1));
+  canvasEvents.pointerdown(touch(510, 330, 2));
+  canvasEvents.pointermove(touch(505, 325, 2));
+  canvasEvents.pointermove(touch(120, 100, 1));
+  assert.equal(Physics._pointerX, 120, 'steering continues while the button is held');
+  canvasEvents.pointermove(touch(100, 100, 1));
+  canvasEvents.pointerup(touch(510, 330, 2));
+  assert.equal(g.turbos, 0, 'the second finger still works the button');
+  assert.equal(Physics._pointerX, 100);
+  canvasEvents.pointermove(touch(140, 100, 1));
+  assert.equal(Physics._pointerX, 140);
+  canvasEvents.pointerup(touch(140, 100, 1));
+  canvasEvents.pointerdown(touch(400, 100, 3));
+  assert.equal(Physics._pointerX, 400, 'a lifted finger hands steering on');
+  canvasEvents.lostpointercapture(touch(400, 100, 3));
+  canvasEvents.pointerdown(touch(200, 100, 4));
+  assert.equal(app.pointer.x, 200);
+});
